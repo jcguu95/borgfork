@@ -33,6 +33,7 @@ from .helpers.lrucache import LRUCache
 from .storelocking import Lock
 from .logger import create_logger
 from .repoobj import RepoObj, OBJ_MAGIC
+from .rattle_pack import check_pack_layout
 from .crypto.key import is_keyfile, key_factory, store_hash, STORE_HASH_NAME
 
 logger = create_logger(__name__)
@@ -596,17 +597,8 @@ def check_pack_objects(pack_hex, obj_ranges, pack_size):
     An overlap between objects, or an object claiming to end past the pack file (pack_size bytes),
     means index corruption and raises IntegrityError.
     """
-    covered = 0
-    for offset, size in obj_ranges:
-        if offset < covered:
-            raise IntegrityError(
-                f'pack {pack_hex}: overlapping objects at offset {offset} (index corruption), run "borg check"'
-            )
-        covered = offset + size
-    if covered > pack_size:
-        raise IntegrityError(
-            f'pack {pack_hex}: object extends past end of file at offset {covered} (index corruption), run "borg check"'
-        )
+    check_pack_layout(pack_hex, obj_ranges, pack_size)
+
 
 
 def superseded_gap_ranges(reader, chunks, pack_id, obj_ranges, pack_size, *, validate, untrusted_pack_ids=frozenset()):

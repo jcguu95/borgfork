@@ -1,0 +1,31 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌≤◌
+from native.Bool use leb
+from std.Bool use Bool, false, true, ◌&&◌
+from std.List use List, [], ◌∷◌
+from std.Path use refl, ◌≡◌
+
+abbrev pub Range : Type 0
+Range = ℕ × ℕ
+
+abbrev pub valid : ℕ → ℕ → List Range → Bool
+valid _ _ [] = true
+valid n cursor ((offset, size) ∷ rest) =
+  leb cursor offset && leb offset n && leb size (n - offset)
+    && valid n (offset + size) rest
+
+-- A proposition about mathematical endpoints, independently of machine subtraction.
+abbrev pub Layout : ℕ → ℕ → List Range → Type 0
+Layout _ _ [] = ◌≡◌ {A = ℕ} 0 0
+Layout n cursor ((offset, size) ∷ rest) =
+  (cursor ≤ offset) × (offset + size ≤ n) × Layout n (offset + size) rest
+
+pub valid-iff-layout : (n cursor : ℕ) (ranges : List Range) →
+  ((valid n cursor ranges ≡ true) → Layout n cursor ranges)
+    × (Layout n cursor ranges → valid n cursor ranges ≡ true)
+valid-iff-layout _ _ [] = (λ _. refl, λ _. refl)
+valid-iff-layout n cursor ((offset, size) ∷ rest) =
+  let ih = valid-iff-layout n (offset + size) rest in
+  (λ accepted.
+    let tail : valid n (offset + size) rest ≡ true = grind accepted in
+    (grind accepted, grind accepted, ih.0 tail),
+   λ layout. grind (layout.0, layout.1, ih.1 layout.2))
