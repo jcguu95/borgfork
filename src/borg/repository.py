@@ -600,7 +600,6 @@ def check_pack_objects(pack_hex, obj_ranges, pack_size):
     check_pack_layout(pack_hex, obj_ranges, pack_size)
 
 
-
 def superseded_gap_ranges(reader, chunks, pack_id, obj_ranges, pack_size, *, validate, untrusted_pack_ids=frozenset()):
     """Return the offset-ordered (offset, size) ranges of the superseded duplicates in a pack's gaps.
 

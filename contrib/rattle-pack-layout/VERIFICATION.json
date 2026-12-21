@@ -1,0 +1,73 @@
+{
+  "status": "COMPLETE",
+  "base_borg_commit": "609e3c18f6bd233b92786f62388b40430671314c",
+  "rattle_commit": "3237c1496bb7566637d2bacf51c67d8c984d4e56",
+  "compiler_stage": "stage5",
+  "compiler_sha256": "8f5140d09f7489eb9b32af216e8c6eacdf1c604f44d6a2401d414d3f1dbc3502",
+  "binary_sha256": "6900dfba5f80624f614f5397bbd52c77e73045c6f37114017436337d484b50ac",
+  "core_contract": "result \u2261 valid n 0 ranges.now",
+  "mathematical_equivalence": "valid n cursor ranges \u2261 true iff Layout n cursor ranges",
+  "ordinary_positive_proof_exit": 0,
+  "deliberate_wrong_rejection_branch_exit": 1,
+  "restored_ordinary_proof_exit": 0,
+  "tests": {
+    "pack": {
+      "cases": 14,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "skip_reasons": []
+    },
+    "compact": {
+      "cases": 101,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 22,
+      "skip_reasons": [
+        "No borg.exe binary available"
+      ]
+    },
+    "transform": {
+      "cases": 15,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "skip_reasons": []
+    }
+  },
+  "differential_cases": 787,
+  "domain_rejections": 6,
+  "u64_core_cases": 6,
+  "malformed_protocol_cases": 4,
+  "original_test_hashes": {
+    "repository_test.py": "f6b14847204873f75a8f75ea9bd7ea160755263015c8f21cbdcbc9815d8104cc",
+    "archiver/compact_cmd_test.py": "af5b4e307a5e4709bb31ff168feb29494fee53196c9b6d92206ab1ad92fb3d60",
+    "archiver/repo_compress_cmd_test.py": "2335caebd09b79ea7cfbdaeb6d0b4003a51e7c26f8c4988d521cb7850ddb318b"
+  },
+  "core_source_hashes": {
+    "MODULE.bazel": "090cf2df5b64bb77ba1c5e6b66c1834ebb9b8ba01a6f9859aaa5018267bca620",
+    "BUILD.bazel": "0977173bb282d528a09894bd51d6632dc8ebb5ff3cb43cddc417cef92ec39293",
+    "src/main.rt": "013bc6820409170948091ccdc105c04f04504814cb45bcc948a868e9908ec1a4",
+    "specs/Lib.antt": "7299ef08ae591492e70338a679aa9936006339292e2f0442e59f0b5539c4e495",
+    "proofs/Lib.antt": "24e82b583806c68ea74ac941ecfc520565b0177c4fa8bf7edc2d8073eaa7659f",
+    "proofs/Invariants.antt": "14ee14ce4bc2b51a2e4f4bbabe69d433d85b5173ae53ff4887f3ccfc94913351"
+  },
+  "proved_boundary": "Rattle validate and mathematical specification; Python/stdio/subprocess integration and diagnostics are tested only",
+  "not_claimed": [
+    "actual disk contents match index",
+    "durable writes",
+    "crash safety",
+    "overall Borg correctness",
+    "performance improvement"
+  ],
+  "attribution": "Aided by Muse Spark, Codex, and Claude.",
+  "implementation_test_commit": "4697615744c38a2cf994b6d801ff5f0d7fa9d797",
+  "final_format_only": {
+    "status": "PASSED",
+    "formatter": "Black24.10.0",
+    "repository_before_sha256": "86fe1e7335201a777d60994383fd5a2c3737091bc8f3ab0e4b5b8513378cae8a",
+    "repository_after_sha256": "192ac9011b78b393088d86699b1b7f4903fb82403dc6d46b1457ffb114670b3a",
+    "identical_ast_to_tested_installed_source": true,
+    "change": "remove one extra blank line only; test inputs unchanged"
+  }
+}
