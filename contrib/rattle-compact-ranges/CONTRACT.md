@@ -20,4 +20,4 @@ Actual stream IO/Python adapter are integration-tested, not claimed formally pro
 Liveness selection, storage persistence, authentication, index writes and crash safety remain Borg responsibilities.
 Do not weaken contracts, add axioms, disable proofs, or fabricate native artifacts to pass tests.
 Acceptance: normal Rattle proof build, negative proof check, and existing Borg compact tests pass after replacement.
-Prepared with assistance: aided by Muse Spark and Codex.
+Prepared with assistance: aided by Muse Spark, Codex, and Claude.
