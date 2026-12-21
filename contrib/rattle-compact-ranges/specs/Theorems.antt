@@ -1,0 +1,73 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from std.Bool use true, not, cond, ◌||◌
+from std.List use List, [], ◌∷◌, ◌++◌
+from std.Path use refl, ◌≡◌
+from native.Bool use ltb
+from native.Nat use add-zero
+from Rattle.compact_ranges.specs use Range, valid, spans, total, contains
+
+pub total-append : (xs ys : List Range) → total (xs ++ ys) ≡ total xs + total ys
+total-append [] ys = omega
+total-append ((a, b) ∷ xs) ys = omega (total-append xs ys)
+
+pub length-preserved : (n cursor : ℕ) (drops : List Range) → cursor ≤ n → valid n cursor drops ≡ true → total (spans n cursor drops) + total drops ≡ n - cursor
+length-preserved n cursor [] h v = grind_qf
+length-preserved n cursor ((offset, size) ∷ rest) h v =
+  grind_qf (total-append (cond (ltb cursor offset) [ (cursor, offset - cursor) ] []) (spans n (offset + size) rest), λ (hn : offset + size ≤ n) (vr : valid n (offset + size) rest ≡ true). length-preserved n (offset + size) rest hn vr)
+
+pub before-cursor : (n cursor i : ℕ) (drops : List Range) → i < cursor → valid n cursor drops ≡ true → contains i drops ≡ std.Bool.false
+before-cursor n cursor i [] h v = refl
+before-cursor n cursor i ((offset, size) ∷ rest) h v =
+  grind_qf (λ (hi : i < offset + size) (vr : valid n (offset + size) rest ≡ true). before-cursor n (offset + size) i rest hi vr)
+
+pub contains-append : (i : ℕ) (xs ys : List Range) → contains i (xs ++ ys) ≡ (contains i xs || contains i ys)
+contains-append i [] ys = refl
+contains-append i ((a, b) ∷ xs) ys = grind_qf (contains-append i xs ys)
+
+pub spans-before-cursor : (n cursor i : ℕ) (drops : List Range) → i < cursor → valid n cursor drops ≡ true → contains i (spans n cursor drops) ≡ std.Bool.false
+spans-before-cursor n cursor i [] h v = grind_qf
+spans-before-cursor n cursor i ((offset, size) ∷ rest) h v =
+  grind_qf (contains-append i (cond (ltb cursor offset) [ (cursor, offset - cursor) ] []) (spans n (offset + size) rest), λ (hi : i < offset + size) (vr : valid n (offset + size) rest ≡ true). spans-before-cursor n (offset + size) i rest hi vr)
+
+pub complement : (n cursor i : ℕ) (drops : List Range) → cursor ≤ i → i < n → valid n cursor drops ≡ true → contains i (spans n cursor drops) ≡ not (contains i drops)
+complement n cursor i [] h hn v = grind_qf
+complement n cursor i ((offset, size) ∷ rest) h hn v =
+  grind_qf (contains-append i (cond (ltb cursor offset) [ (cursor, offset - cursor) ] []) (spans n (offset + size) rest), λ (hi : i < offset + size) (vr : valid n (offset + size) rest ≡ true). before-cursor n (offset + size) i rest hi vr, λ (hi : i < offset + size) (vr : valid n (offset + size) rest ≡ true). spans-before-cursor n (offset + size) i rest hi vr, λ (hi : offset + size ≤ i) (vr : valid n (offset + size) rest ≡ true). complement n (offset + size) i rest hi hn vr)
+
+pub before-zero : (n cursor i : ℕ) (drops : List Range) → i ≤ cursor → valid n cursor drops ≡ true → Rattle.compact_ranges.specs.before i drops ≡ 0
+before-zero n cursor i [] h v = refl
+before-zero n cursor i ((offset, size) ∷ rest) h v =
+  grind_qf (λ (hi : i ≤ offset + size) (vr : valid n (offset + size) rest ≡ true). before-zero n (offset + size) i rest hi vr)
+
+pub before-bounded : (n cursor i : ℕ) (drops : List Range) → cursor ≤ i → valid n cursor drops ≡ true → contains i drops ≡ std.Bool.false → Rattle.compact_ranges.specs.before i drops ≤ i - cursor
+before-bounded n cursor i [] h v c = omega
+before-bounded n cursor i ((offset, size) ∷ rest) h v c =
+  grind_qf (λ (hi : offset + size ≤ i) (vr : valid n (offset + size) rest ≡ true) (cr : contains i rest ≡ std.Bool.false). before-bounded n (offset + size) i rest hi vr cr, λ (hi : i ≤ offset + size) (vr : valid n (offset + size) rest ≡ true). before-zero n (offset + size) i rest hi vr)
+
+pub prefix-length : (n cursor i : ℕ) (drops : List Range) → cursor ≤ i → valid n cursor drops ≡ true → contains i drops ≡ std.Bool.false → Rattle.compact_ranges.specs.kept_before i cursor drops + Rattle.compact_ranges.specs.before i drops ≡ i - cursor
+prefix-length n cursor i [] h v c = omega
+prefix-length n cursor i ((offset, size) ∷ rest) h v c =
+  grind_qf (λ (hi : offset + size ≤ i) (vr : valid n (offset + size) rest ≡ true) (cr : contains i rest ≡ std.Bool.false). prefix-length n (offset + size) i rest hi vr cr, λ (hi : i ≤ offset + size) (vr : valid n (offset + size) rest ≡ true). before-zero n (offset + size) i rest hi vr)
+
+pub retained-position : (n i : ℕ) (drops : List Range) → valid n 0 drops ≡ true → contains i drops ≡ std.Bool.false → Rattle.compact_ranges.specs.translated i drops ≡ Rattle.compact_ranges.specs.kept_before i 0 drops
+retained-position n i drops v c = omega (prefix-length n 0 i drops (omega) v c)
+
+pub clean-byte : (offset size j : ℕ) (drops : List Range) → j < size → Rattle.compact_ranges.specs.clean offset size drops ≡ true → contains (offset + j) drops ≡ std.Bool.false
+clean-byte offset size j [] h c = refl
+clean-byte offset size j ((start, length) ∷ rest) h c =
+  grind_qf (λ (cr : Rattle.compact_ranges.specs.clean offset size rest ≡ true). clean-byte offset size j rest h cr)
+
+pub before-shift : (offset size j : ℕ) (drops : List Range) → j < size → Rattle.compact_ranges.specs.clean offset size drops ≡ true → Rattle.compact_ranges.specs.before (offset + j) drops ≡ Rattle.compact_ranges.specs.before offset drops
+before-shift offset size j [] h c = refl
+before-shift offset size j ((start, length) ∷ rest) h c =
+  grind_qf (λ (cr : Rattle.compact_ranges.specs.clean offset size rest ≡ true). before-shift offset size j rest h cr)
+
+pub location-shift : (n offset size j : ℕ) (drops : List Range) → valid n 0 drops ≡ true → Rattle.compact_ranges.specs.clean offset size drops ≡ true → j < size → Rattle.compact_ranges.specs.translated (offset + j) drops ≡ Rattle.compact_ranges.specs.translated offset drops + j
+location-shift n offset size j drops v c h = omega (before-shift offset size j drops h c, before-bounded n 0 offset drops (omega) v (rw (add-zero offset) at (clean-byte offset size 0 drops (omega) c)))
+
+pub retained-byte : {Byte : Type 0} (n offset size : ℕ) (drops : List Range) (original rewritten : ℕ → Byte) →
+  valid n 0 drops ≡ true → offset + size ≤ n → Rattle.compact_ranges.specs.clean offset size drops ≡ true →
+  ((i : ℕ) → i < n → contains i drops ≡ std.Bool.false → rewritten (Rattle.compact_ranges.specs.kept_before i 0 drops) ≡ original i) →
+  (j : ℕ) → j < size → rewritten (Rattle.compact_ranges.specs.translated offset drops + j) ≡ original (offset + j)
+retained-byte n offset size drops original rewritten v bounds c faithful j h =
+  rw (← retained-position n (offset + j) drops v (clean-byte offset size j drops h c), location-shift n offset size j drops v c h) at (faithful (offset + j) (omega) (clean-byte offset size j drops h c))

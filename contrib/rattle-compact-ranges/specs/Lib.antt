@@ -1,0 +1,48 @@
+pub mod Theorems
+
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from native.Bool use leb, ltb, eqb
+from std.Bool use Bool, cond, false, true, not, ◌&&◌, ◌||◌
+from std.List use List, [], ◌∷◌, ◌++◌
+from std.Option use Option, some, none
+from std.Path use refl, ◌≡◌
+
+abbrev pub Range : Type 0
+Range = ℕ × ℕ
+
+abbrev pub valid : ℕ → ℕ → List Range → Bool
+valid _ _ [] = true
+valid n cursor ((offset, size) ∷ rest) =
+  leb cursor offset && leb offset n && leb size (n - offset) && valid n (offset + size) rest
+
+abbrev pub spans : ℕ → ℕ → List Range → List Range
+spans n cursor [] = cond (ltb cursor n) [ (cursor, n - cursor) ] []
+spans n cursor ((offset, size) ∷ rest) =
+  cond (ltb cursor offset) [ (cursor, offset - cursor) ] [] ++ spans n (offset + size) rest
+
+abbrev pub total : List Range → ℕ
+total [] = 0
+total ((_, size) ∷ rest) = size + total rest
+
+abbrev pub contains : ℕ → List Range → Bool
+contains _ [] = false
+contains i ((offset, size) ∷ rest) = (leb offset i && ltb i (offset + size)) || contains i rest
+
+abbrev pub before : ℕ → List Range → ℕ
+before _ [] = 0
+before offset ((start, size) ∷ rest) = cond (ltb start offset) size 0 + before offset rest
+
+abbrev pub translated : ℕ → List Range → ℕ
+translated offset ranges = offset - before offset ranges
+
+
+abbrev pub location : ℕ → List Range → Option ℕ
+location offset ranges = cond (leb (before offset ranges) offset) (some (translated offset ranges)) none
+
+abbrev pub kept_before : ℕ → ℕ → List Range → ℕ
+kept_before i cursor [] = i - cursor
+kept_before i cursor ((start, size) ∷ rest) = cond (ltb start i) ((start - cursor) + kept_before i (start + size) rest) (i - cursor)
+
+abbrev pub clean : ℕ → ℕ → List Range → Bool
+clean _ _ [] = true
+clean offset size ((start, length) ∷ rest) = (eqb length 0 || leb (start + length) offset || leb (offset + size) start) && clean offset size rest

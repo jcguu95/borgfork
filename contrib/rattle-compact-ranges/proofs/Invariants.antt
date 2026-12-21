@@ -1,0 +1,23 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+from Rattle.compact_ranges.crate.given use validate-given, copy_spans-given, relocate-given
+from Rattle.compact_ranges.specs use valid, spans, before
+from Prim.Native.Nat use ◌≤◌, ◌+◌
+from std.Bool use true
+from std.List use ◌++◌
+from std.Path use ◌≡◌
+
+abbrev pub validate {𝓁} : validate-given {𝓁, _}
+validate = record {
+  loop-pair = λ now. (valid now.n 0 now.drops.now ≡ valid now.n now.cursor now.pair-iterator) × (now.cursor ≤ now.n);
+}
+
+abbrev pub copy_spans {𝓁} : copy_spans-given {𝓁, _}
+copy_spans = record {
+  loop-pair = λ now. (now.out ++ spans now.n now.cursor now.pair-iterator ≡ spans now.n 0 now.drops.now) × (valid now.n now.cursor now.pair-iterator ≡ true) × (now.cursor ≤ now.n);
+}
+
+abbrev pub relocate {𝓁} : relocate-given {𝓁, _}
+relocate = record {
+  loop-pair = λ now. (now.remaining + before now.offset now.drops.now ≡ now.offset + before now.offset now.pair-iterator) × (now.remaining ≤ now.offset);
+}

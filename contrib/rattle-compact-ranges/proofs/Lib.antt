@@ -1,0 +1,11 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+from Rattle.compact_ranges.crate.needs use copy_spans-loop-pair-preserved-goal, copy_spans-returns-goal
+from std.List use append_assoc, append-nil
+
+pub copy_spans-loop-pair-preserved {𝓁} : copy_spans-loop-pair-preserved-goal {𝓁}
+copy_spans-loop-pair-preserved known = grind (append_assoc, append-nil)
+
+pub copy_spans-returns {𝓁} : copy_spans-returns-goal {𝓁}
+copy_spans-returns known = grind (append_assoc, append-nil)

@@ -1,0 +1,105 @@
+#![targets("x86_64-linux")]
+use std::io;
+
+#[total]
+fn validate(n: u64, drops: &[(u64, u64)]) -> bool
+    ensures { result ≡ specs.valid n 0 drops.now }
+{
+    let mut cursor = 0;
+    for &pair in drops {
+        let (offset, size) = pair;
+        if offset < cursor || offset > n || size > n - offset { return false; }
+        cursor = offset + size;
+    }
+    true
+}
+
+fn copy_spans(n: u64, drops: &[(u64, u64)]) -> Vec<(u64, u64)>
+    requires { specs.valid n 0 drops.now ≡ true }
+    ensures { result ≡ specs.spans n 0 drops.now }
+{
+    let mut out = Vec::new();
+    let mut cursor = 0;
+    for &pair in drops {
+        let (offset, size) = pair;
+        if cursor < offset { out.push((cursor, offset - cursor)); }
+        cursor = offset + size;
+    }
+    if cursor < n { out.push((cursor, n - cursor)); }
+    out
+}
+
+#[total]
+fn relocate(offset: u64, drops: &[(u64, u64)]) -> Option<u64>
+    ensures { result ≡ specs.location offset drops.now }
+{
+    let mut remaining = offset;
+    for &pair in drops {
+        let (start, size) = pair;
+        if start < offset {
+            if size > remaining { return None; }
+            remaining -= size;
+        }
+    }
+    Some(remaining)
+}
+
+#[unconfined]
+fn word(input: &[u8], at: &mut usize) -> Option<u64> {
+    if *at > input.len() || input.len() - *at < 8 { return None; }
+    let bytes = input.split_at(*at).1.split_at(8).0;
+    let value = u64::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7]]);
+    *at += 8;
+    Some(value)
+}
+
+#[unconfined]
+fn emit(out: &mut Vec<u8>, value: u64) {
+    for byte in value.to_le_bytes() { out.push(byte); }
+}
+
+#[unconfined]
+fn main() -> u8 {
+    let mut input = Vec::new();
+    let mut buffer = [0; 4096];
+    loop {
+        let count = match io::read(0, &mut buffer) {
+            Ok(count) => count,
+            Err(errno) => { if errno.0 == 4 { continue; } return 1; },
+        };
+        if count == 0 { break; }
+        for &byte in buffer.split_at(count).0 { input.push(byte); }
+    }
+    let mut at = 0;
+    let n = match word(&input, &mut at) { Some(x) => x, None => return 1 };
+    let nd = match word(&input, &mut at) { Some(x) => x, None => return 1 };
+    let nk = match word(&input, &mut at) { Some(x) => x, None => return 1 };
+    if nd > (input.len() / 16) as u64 || nk > (input.len() / 16) as u64 { return 1; }
+    let mut drops = Vec::new();
+    for _ in 0..nd {
+        let start = match word(&input, &mut at) { Some(x) => x, None => return 1 };
+        let size = match word(&input, &mut at) { Some(x) => x, None => return 1 };
+        drops.push((start, size));
+    }
+    if !validate(n, &drops) { return 2; }
+    let mut offsets = Vec::new();
+    for _ in 0..nk {
+        let start = match word(&input, &mut at) { Some(x) => x, None => return 1 };
+        let size = match word(&input, &mut at) { Some(x) => x, None => return 1 };
+        if start > n || size > n - start { return 2; }
+        for &(drop_start, drop_size) in &drops {
+            if drop_start > n || drop_size > n - drop_start { return 2; }
+            if drop_size > 0 && start < drop_start + drop_size && drop_start < start + size { return 2; }
+            if size == 0 && drop_start < start && start < drop_start + drop_size { return 2; }
+        }
+        match relocate(start, &drops) { Some(x) => offsets.push(x), None => return 2 };
+    }
+    if at != input.len() { return 1; }
+    let spans = copy_spans(n, &drops);
+    let mut out = Vec::new();
+    emit(&mut out, spans.len() as u64);
+    emit(&mut out, offsets.len() as u64);
+    for &(start, size) in &spans { emit(&mut out, start); emit(&mut out, size); }
+    for &offset in &offsets { emit(&mut out, offset); }
+    match io::write_all(1, &out) { Ok(()) => 0, Err(_) => 1 }
+}

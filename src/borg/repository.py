@@ -2348,15 +2348,12 @@ class Repository:
         dropped_bytes = sum(size for _, size in drop_ranges)  # on-disk bytes this rewrite frees, for --stats
 
         # the new pack is the whole file minus the dropped ranges: copy the byte spans between them.
-        sources = []  # (pack_hex, offset, size) to copy, offset-ordered
+        from .rattle_compact import plan_compaction
+
+        kept = [(offset, obj_id, size) for offset, obj_id, size, keep in located if keep]
+        spans, kept_offsets = plan_compaction(pack_size, drop_ranges, [(offset, size) for offset, _, size in kept])
         pack_hex = bin_to_hex(pack_id)
-        cursor = 0
-        for offset, size in drop_ranges:
-            if offset > cursor:
-                sources.append((pack_hex, cursor, offset - cursor))
-            cursor = offset + size
-        if cursor < pack_size:
-            sources.append((pack_hex, cursor, pack_size - cursor))
+        sources = [(pack_hex, offset, size) for offset, size in spans]
 
         # write the new pack (named by the store hash of its content) from those spans before touching the index
         # or the old pack, so a failed read-back leaves everything unchanged. a span reading back short
@@ -2381,18 +2378,11 @@ class Repository:
             self.store_delete(pack_key)
             return None, dropped_bytes
 
-        # repoint kept objects at the new pack; an object's new offset is its old offset minus the
-        # dropped bytes lying before it. both lists are offset-ordered, so a single walk over the
-        # drop ranges keeps the running total of dropped bytes.
-        new_locations = []
-        dropped_before = 0
-        di = 0
-        for offset, obj_id, size, keep in located:
-            while di < len(drop_ranges) and drop_ranges[di][0] < offset:
-                dropped_before += drop_ranges[di][1]
-                di += 1
-            if keep:
-                new_locations.append((obj_id, new_pack_id, offset - dropped_before, size))
+        # Apply the planner's proved relocation formula to the retained objects.
+        new_locations = [
+            (obj_id, new_pack_id, new_offset, size)
+            for (_, obj_id, size), new_offset in zip(kept, kept_offsets)
+        ]
         chunks.update_pack_info(new_locations)
 
         # delete the old pack last, after the new one is stored and indexed, so kept bytes are never the
