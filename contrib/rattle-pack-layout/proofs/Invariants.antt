@@ -1,0 +1,14 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.pack_layout.crate.given use validate-given
+from Rattle.pack_layout.specs use valid
+from Prim.Native.Nat use ◌≤◌
+from std.Path use ◌≡◌
+
+abbrev pub validate {𝓁} : validate-given {𝓁, _}
+validate = record {
+  loop-pair = λ now.
+    (valid now.n 0 now.ranges.now ≡ valid now.n now.cursor now.pair-iterator)
+      × (now.cursor ≤ now.n);
+}
