@@ -1,0 +1,64 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from std.Option use Option, some, none, some-injective
+from std.Path use refl, sym, ◌∙◌, ◌≡◌
+from Rattle.reorganization.specs.Model use Copy, Location, Index, Plan, Move,
+    source-contains, destination-for, apply-entry, apply-index, plan-sources, Store, read-byte, read-object-byte
+
+pub source-j-in-copy : (copy : Copy) (loc : Location) → source-contains copy loc →
+    (j : ℕ) → j < loc.2 → (loc.1 - copy.1) + j < copy.4
+source-j-in-copy copy loc contains j hj = omega (contains.1, contains.2)
+
+pub source-byte-offset : (copy : Copy) (loc : Location) → source-contains copy loc →
+    (j : ℕ) → copy.1 + ((loc.1 - copy.1) + j) ≡ loc.1 + j
+source-byte-offset copy loc contains j = omega contains.1
+
+pub destination-byte-offset : (copy : Copy) (loc : Location) (j : ℕ) →
+    (destination-for copy loc).1 + j ≡ copy.3 + ((loc.1 - copy.1) + j)
+destination-byte-offset copy loc j = omega
+
+pub destination-size : (copy : Copy) (loc : Location) → (destination-for copy loc).2 ≡ loc.2
+destination-size copy loc = refl
+
+pub apply-index-moved : (original : Index) (plan : Plan) (id : ℕ) (move : Move) →
+    plan id ≡ some move → apply-index original plan id ≡ some move.1
+apply-index-moved original plan id move hit = rw hit refl
+
+pub apply-index-source : (original : Index) (plan : Plan) → plan-sources original plan →
+    (id : ℕ) (move : Move) → plan id ≡ some move → original id ≡ some move.0
+apply-index-source original plan sources id move hit = sources id move hit
+
+pub index-location-unique : (index : Index) (id : ℕ) (a b : Location) →
+    index id ≡ some a → index id ≡ some b → a ≡ b
+index-location-unique index id a b ha hb = some-injective a b (sym ha ∙ hb)
+
+pub read-indexed-byte : (index : Index) (store : Store) (id : ℕ) (loc : Location) (j : ℕ) →
+    index id ≡ some loc → j < loc.2 →
+    read-object-byte (index, store) id j ≡ read-byte store loc.0 (loc.1 + j)
+read-indexed-byte index store id loc j hit hj = rw hit grind_qf
+
+abbrev pub identity-copy : Location → Copy
+identity-copy loc = (loc.0, loc.1, loc.0, loc.1, loc.2)
+
+pub identity-source : (loc : Location) → source-contains (identity-copy loc) loc
+identity-source loc = (refl, omega, omega)
+
+pub identity-destination : (loc : Location) → destination-for (identity-copy loc) loc ≡ loc
+identity-destination loc = grind_qf
+
+abbrev pub identity-entry : Option Location → Option Move
+identity-entry none = none
+identity-entry (some loc) = some (loc, loc)
+
+abbrev pub identity-plan : Index → Plan
+identity-plan index id = identity-entry (index id)
+
+pub identity-apply-entry : (entry : Option Location) → apply-entry entry (identity-entry entry) ≡ entry
+identity-apply-entry none = refl
+identity-apply-entry (some loc) = refl
+
+pub identity-index : (index : Index) (id : ℕ) → apply-index index (identity-plan index) id ≡ index id
+identity-index index id = identity-apply-entry (index id)
+
+pub apply-index-unmoved : (index : Index) (plan : Plan) (id : ℕ) →
+    plan id ≡ none → apply-index index plan id ≡ index id
+apply-index-unmoved index plan id miss = rw miss refl

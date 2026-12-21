@@ -1,0 +1,91 @@
+-- Prepared outside the live crate. Not checked until the lead imports this module.
+from Prim.Native.Nat use zero, suc, ℕ, ◌<◌
+from std.Option use some, none
+from std.Path use refl, ◌≡◌
+from Rattle.reorganization.specs.Model use Pack, Store, Index, State, Object,
+    Location, Copy, object-correct, location-valid, read-object-byte, source-contains
+from Rattle.reorganization.specs.Storage use copy-faithful, destination-valid
+from Rattle.reorganization.specs.Frame use framed-object-correct
+from Rattle.reorganization.specs.Theorem use moved-object-correct
+
+-- A nonempty object remains untouched while all unrelated pack IDs change.
+abbrev pub frame-pack : Pack
+frame-pack = (1, λ j. some 65)
+abbrev pub changed-pack : Pack
+changed-pack = (1, λ j. some 66)
+abbrev pub frame-before-store : Store
+frame-before-store zero = some frame-pack
+frame-before-store (suc _) = none
+abbrev pub frame-after-store : Store
+frame-after-store zero = some frame-pack
+frame-after-store (suc _) = some changed-pack
+abbrev pub frame-index : Index
+frame-index _ = some (0, 0, 1)
+abbrev pub frame-before : State
+frame-before = (frame-index, frame-before-store)
+abbrev pub frame-after : State
+frame-after = (frame-index, frame-after-store)
+abbrev pub frame-object : Object
+frame-object = (1, λ j. 65)
+
+pub frame-original-correct : object-correct frame-before 7 frame-object
+frame-original-correct =
+    ((0, 0, 1), refl, refl, (frame-pack, refl, omega),
+     λ j hj. (omega, grind_qf))
+
+pub frame-nonempty-preserved : object-correct frame-after 7 frame-object
+unfolding frame-original-correct
+frame-nonempty-preserved = framed-object-correct frame-before frame-after 7
+    frame-object frame-original-correct refl refl
+
+pub unrelated-pack-was-absent : frame-before-store 1 ≡ none
+unrelated-pack-was-absent = refl
+pub unrelated-pack-now-changed : frame-after-store 1 ≡ some changed-pack
+unrelated-pack-now-changed = refl
+
+-- A zero-length object moves to an existing destination pack's exact endpoint.
+-- Its old pack disappears. Empty byte obligations do not remove location/bounds.
+abbrev pub zero-source-pack : Pack
+zero-source-pack = (5, λ j. none)
+abbrev pub zero-destination-pack : Pack
+zero-destination-pack = (8, λ j. none)
+abbrev pub zero-before-store : Store
+zero-before-store zero = some zero-source-pack
+zero-before-store (suc _) = none
+abbrev pub zero-after-store : Store
+zero-after-store zero = none
+zero-after-store (suc _) = some zero-destination-pack
+abbrev pub zero-before-index : Index
+zero-before-index _ = some (0, 4, 0)
+abbrev pub zero-after-index : Index
+zero-after-index _ = some (1, 8, 0)
+abbrev pub zero-before : State
+zero-before = (zero-before-index, zero-before-store)
+abbrev pub zero-after : State
+zero-after = (zero-after-index, zero-after-store)
+abbrev pub zero-object : Object
+zero-object = (0, λ j. 0)
+abbrev pub zero-location : Location
+zero-location = (0, 4, 0)
+abbrev pub zero-copy : Copy
+zero-copy = (0, 4, 1, 8, 0)
+
+pub zero-original-correct : object-correct zero-before 7 zero-object
+zero-original-correct =
+    (zero-location, refl, refl, (zero-source-pack, refl, omega),
+     λ j hj. absurd omega)
+
+pub zero-copy-faithful : copy-faithful zero-before-store zero-after-store zero-copy
+zero-copy-faithful = (zero-destination-pack, refl, omega, λ j hj. absurd omega)
+
+pub zero-contained : source-contains zero-copy zero-location
+zero-contained = (refl, omega, omega)
+
+pub zero-moved-correct : object-correct zero-after 7 zero-object
+zero-moved-correct = moved-object-correct zero-before zero-after 7 zero-object
+    zero-location zero-copy zero-original-correct refl refl zero-contained zero-copy-faithful
+
+pub zero-old-pack-deleted : zero-after-store 0 ≡ none
+zero-old-pack-deleted = refl
+pub zero-new-index-present : zero-after-index 7 ≡ some (1, 8, 0)
+zero-new-index-present = refl

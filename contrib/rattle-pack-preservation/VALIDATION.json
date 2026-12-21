@@ -1,0 +1,103 @@
+{
+  "status": "COMPLETE",
+  "scope": "Conditional abstract retained stored-byte preservation for byte-preserving compact/merge; no new Borg replacement/refinement claim",
+  "target": "Theorem.dream-theorem",
+  "general_retained_target": "Theorem.retained-reorganization-preserved",
+  "conclusion": [
+    "each needed object has a final index location",
+    "location has original object size",
+    "destination pack exists and object endpoint is bounded",
+    "each in-range final read is Some of the independent original expected byte"
+  ],
+  "premises": [
+    "initial expected-object index observations are correct",
+    "every retained object is known to the independent Expected model",
+    "needed implies keep",
+    "plan old locations match the initial index",
+    "copy span containment and exact destination translation cover affected retained objects",
+    "final retained index entries match pure apply-index",
+    "each retained object is affected or has no move",
+    "final copy spans are faithful with destination pack existence and interval bounds",
+    "each untouched retained object source pack is unchanged"
+  ],
+  "remaining_obligations": [
+    "concrete Borg planner establishes coverage/translation/index premises",
+    "actual Borg execution refines this abstract retained-index transition",
+    "actual final storage and deletion/overwrite protocol establish faithfulness and frames",
+    "liveness/reachability marking establishes needed-to-keep soundness",
+    "full index cleanup/completeness/non-overlap and object-ID/header authentication",
+    "on-disk index serialization, persistence and crash recovery",
+    "decoded plaintext preservation for transform/recompression"
+  ],
+  "retained_projection_only": true,
+  "all_repository_recopy_required": false,
+  "custom_axioms_holes_unproved_bypass": false,
+  "ordinary_positive_build_exit": 0,
+  "restored_ordinary_build_exit": 0,
+  "restored_matches_positive_source_hashes": true,
+  "negative_checks": [
+    {
+      "name": "wrong-destination-offset",
+      "exit_code": 1,
+      "replacement_before": "destination-for copy loc = (copy.2, copy.3 + (loc.1 - copy.1), loc.2)",
+      "replacement_after": "destination-for copy loc = (copy.2, copy.3 + (loc.1 - copy.1) + 1, loc.2)"
+    },
+    {
+      "name": "omitted-index-update",
+      "exit_code": 1,
+      "replacement_before": "apply-entry _ (some (old, new)) = some new",
+      "replacement_after": "apply-entry _ (some (old, new)) = some old"
+    },
+    {
+      "name": "missing-copy-end-coverage",
+      "exit_code": 1,
+      "replacement_before": "(loc.1 + loc.2 \u2264 copy.1 + copy.4)",
+      "replacement_after": "(loc.1 \u2264 copy.1 + copy.4)"
+    }
+  ],
+  "concrete_checked_examples": [
+    "nonempty object moves pack10 offset2 to pack20 offset3; old pack deleted; independent expected bytes7,7",
+    "zero-size object moves to existing destination pack EOF with final index/size/bounds retained",
+    "nonempty untouched object survives while unrelated pack changes"
+  ],
+  "not_claimed": "whole Borg correctness, crash safety, actual two-pack merge instantiation, or a new implementation",
+  "rattle_source_commit": "3237c1496bb7566637d2bacf51c67d8c984d4e56",
+  "compiler_stage": "stage5",
+  "compiler_sha256": "8f5140d09f7489eb9b32af216e8c6eacdf1c604f44d6a2401d414d3f1dbc3502",
+  "bazel_version": "9.3.1",
+  "rust_toolchain": "nightly2026-08-15",
+  "borg_primary_source_commit": "609e3c18f6bd233b92786f62388b40430671314c",
+  "checker_input_hashes": {
+    "MODULE.bazel": "cf3a2e6a335f5d874976e5f6c1804250d1a1a16a95927f1db06712a207e13758",
+    "BUILD.bazel": "f4821be728e71ebd7dc689c7fedae73172310c5983e600e95fb7664dd97e1b61",
+    "src/lib.rt": "0e9e36dcfe953aadbeb33cc331e586c957b8f9466fc9c958aeab425391d9c419",
+    "specs/Lib.antt": "c690036c1c0fa26f99109babf40088687759c11272735576559884c9ee1b164f",
+    "specs/Model.antt": "a531e7b80ea9169638337a2edc2f6f61ebd9d72f8b33d7d342575421264eec98",
+    "specs/Plan.antt": "942353b2236a1deeddc15f70c0239e70f9d8c2622012625397c55e81d9299f17",
+    "specs/Storage.antt": "c36bf4b820bea4c20f9d8526f0e63d46320a7acc434dd76db2592bb4393612bc",
+    "specs/Theorem.antt": "2cebe9d072a4709e5dc8143c8ded4d756ea9bbb2e876e2825103134fc58baf3b",
+    "specs/Frame.antt": "b94c3621623bdaceddba4c635cdf970037acd9d55ac93d5993871b851b265949",
+    "specs/Examples.antt": "074225d2628b3d597f9dadc45808dda573f9dc0a951fe228a1916315b8600d75",
+    "specs/StorageExamples.antt": "f561f8bcaf5ab831fc7cd8b930c13f026f564154cfd8ae5b99dc1dd59d5925fa",
+    "proofs/Lib.antt": "b510b8cf4edabe0bf22d3006b57470800382f56961590e5572493810c38efc7d"
+  },
+  "artifacts": {
+    "reorganization.theorem": {
+      "sha256": "299b196d4529c55376f50a9cab51bdb03884e60dd5d3246896b382ad6701f806",
+      "bytes": 2731627
+    },
+    "reorganization.typing": {
+      "sha256": "15b25b303279ae7fb2fed6cfe4a0ab9bd12c7c5feeb7dd696fd044be6a595d35",
+      "bytes": 3088568
+    },
+    "reorganization.rti": {
+      "sha256": "266696a7d73674741cc0b5608d70f320d9ee846fca8582e743461e2f2e21be97",
+      "bytes": 450
+    },
+    "reorganization.rts": {
+      "sha256": "54713056d431855d7972667a73027a3f8092fd29a6c09ab86dccb7826f4aa24a",
+      "bytes": 896
+    }
+  },
+  "attribution": "Aided by Muse Spark, Codex, and Claude."
+}

@@ -1,0 +1,87 @@
+-- Pure semantic model. No claim that Borg's Python or disk implementation refines it.
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from native.Bool use ltb
+from std.Bool use cond
+from std.List use List, [], ◌∷◌
+from std.Option use Option, some, none
+from std.Path use ◌≡◌
+from std.Logic use ◌⊎◌
+
+abbrev pub Id : Type 0
+Id = ℕ
+abbrev pub PackId : Type 0
+PackId = ℕ
+abbrev pub Byte : Type 0
+Byte = ℕ
+abbrev pub Pack : Type 0
+Pack = ℕ × (ℕ → Option Byte)
+abbrev pub Store : Type 0
+Store = PackId → Option Pack
+abbrev pub Location : Type 0
+Location = PackId × ℕ × ℕ
+abbrev pub Index : Type 0
+Index = Id → Option Location
+abbrev pub State : Type 0
+State = Index × Store
+abbrev pub Object : Type 0
+Object = ℕ × (ℕ → Byte)
+abbrev pub Expected : Type 0
+Expected = Id → Option Object
+abbrev pub Keep : Type 1
+Keep = Id → Type 0
+
+abbrev pub read-pack : Option Pack → ℕ → Option Byte
+read-pack none _ = none
+read-pack (some (size, contents)) offset = cond (ltb offset size) (contents offset) none
+abbrev pub read-byte : Store → PackId → ℕ → Option Byte
+read-byte store pack offset = read-pack (store pack) offset
+abbrev pub read-location : Store → Option Location → ℕ → Option Byte
+read-location _ none _ = none
+read-location store (some (pack, offset, size)) j = cond (ltb j size) (read-byte store pack (offset + j)) none
+abbrev pub read-object-byte : State → Id → ℕ → Option Byte
+read-object-byte state id j = read-location state.1 (state.0 id) j
+
+abbrev pub location-valid : Store → Location → Type 0
+location-valid store loc = (pack : Pack) × (store loc.0 ≡ some pack) × (loc.1 + loc.2 ≤ pack.0)
+abbrev pub object-correct : State → Id → Object → Type 0
+object-correct state id object = (loc : Location) × (state.0 id ≡ some loc) ×
+    (loc.2 ≡ object.0) × location-valid state.1 loc ×
+    ((j : ℕ) → j < object.0 → (object.1 j < 256) × (read-object-byte state id j ≡ some (object.1 j)))
+abbrev pub index-correct : Expected → State → Type 0
+index-correct expected state = (id : Id) (object : Object) → expected id ≡ some object → object-correct state id object
+abbrev pub kept-known : Expected → Keep → Type 0
+kept-known expected keep = (id : Id) → keep id → (object : Object) × (expected id ≡ some object)
+abbrev pub retention-sound : Keep → Keep → Type 0
+retention-sound needed keep = (id : Id) → needed id → keep id
+abbrev pub preserves-retained : Expected → Keep → State → Type 0
+preserves-retained expected keep state = (id : Id) → keep id →
+    (object : Object) × (expected id ≡ some object) × object-correct state id object
+
+-- Copy: source pack, source start, destination pack, destination start, length.
+abbrev pub Copy : Type 0
+Copy = PackId × ℕ × PackId × ℕ × ℕ
+abbrev pub member : Copy → List Copy → Type 0
+member _ [] = ⊥
+member copy (head ∷ rest) = (copy ≡ head) ⊎ member copy rest
+abbrev pub source-contains : Copy → Location → Type 0
+source-contains copy loc = (copy.0 ≡ loc.0) × (copy.1 ≤ loc.1) × (loc.1 + loc.2 ≤ copy.1 + copy.4)
+abbrev pub destination-for : Copy → Location → Location
+destination-for copy loc = (copy.2, copy.3 + (loc.1 - copy.1), loc.2)
+
+abbrev pub Move : Type 0
+Move = Location × Location
+abbrev pub Plan : Type 0
+Plan = Id → Option Move
+abbrev pub apply-entry : Option Location → Option Move → Option Location
+apply-entry original none = original
+apply-entry _ (some (old, new)) = some new
+abbrev pub apply-index : Index → Plan → Index
+apply-index original plan id = apply-entry (original id) (plan id)
+
+-- Structural metadata conditions only: no output-content assumption.
+abbrev pub plan-sources : Index → Plan → Type 0
+plan-sources original plan = (id : Id) (move : Move) → plan id ≡ some move → original id ≡ some move.0
+abbrev pub plan-complete : Keep → Plan → List Copy → Type 0
+plan-complete keep plan copies = (id : Id) → keep id →
+    (loc : Location) × (copy : Copy) × (plan id ≡ some (loc, destination-for copy loc)) ×
+    member copy copies × source-contains copy loc

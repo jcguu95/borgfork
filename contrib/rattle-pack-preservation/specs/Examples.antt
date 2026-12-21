@@ -1,0 +1,121 @@
+-- Concrete non-vacuity witnesses. Prepared outside the crate for a stable build window.
+from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌<◌
+from native.Bool use eqb, ltb
+from std.Bool use cond
+from std.List use List, [], ◌∷◌
+from std.Option use some, none, some-injective
+from std.Path use refl, subst, ◌≡◌
+from std.Logic use inl, inr
+from Rattle.reorganization.specs.Model use Pack, Object, Store, State, Index,
+    Plan, Move, Location, Copy, Expected, Keep, member, source-contains,
+    destination-for, object-correct, index-correct, kept-known, retention-sound,
+    plan-sources, plan-complete, preserves-retained, apply-index, read-byte
+from Rattle.reorganization.specs.Storage use copy-faithful, faithful-copies
+from Rattle.reorganization.specs.Theorem use retained-index-transition, moved-retained-preserved, dream-theorem, untouched-pack-frame
+
+abbrev pub example-object : Object
+example-object = (2, λ _. 7)
+abbrev pub example-old-location : Location
+example-old-location = (10, 2, 2)
+abbrev pub example-new-location : Location
+example-new-location = (20, 3, 2)
+abbrev pub example-copy : Copy
+example-copy = (10, 2, 20, 3, 2)
+abbrev pub example-old-pack : Pack
+example-old-pack = (8, λ i. cond (ltb i 2) (some 99) (some 7))
+abbrev pub example-new-pack : Pack
+example-new-pack = (10, λ i. cond (ltb i 3) (some 88) (some 7))
+abbrev pub example-old-store : Store
+example-old-store pack = cond (eqb pack 10) (some example-old-pack) none
+abbrev pub example-new-store : Store
+example-new-store pack = cond (eqb pack 20) (some example-new-pack) none
+abbrev pub example-old-index : Index
+example-old-index zero = some example-old-location
+example-old-index (suc _) = none
+abbrev pub example-new-index : Index
+example-new-index zero = some example-new-location
+example-new-index (suc _) = none
+abbrev pub example-expected : Expected
+example-expected zero = some example-object
+example-expected (suc _) = none
+abbrev pub example-keep : Keep
+example-keep id = id ≡ 0
+abbrev pub example-plan : Plan
+example-plan zero = some (example-old-location, example-new-location)
+example-plan (suc _) = none
+abbrev pub example-before : State
+example-before = (example-old-index, example-old-store)
+abbrev pub example-after : State
+example-after = (example-new-index, example-new-store)
+
+pub example-old-object-correct : object-correct example-before 0 example-object
+example-old-object-correct =
+    (example-old-location, refl, refl, (example-old-pack, refl, omega),
+     λ j hj. (omega, grind_qf))
+
+pub example-initial-index-correct : index-correct example-expected example-before
+example-initial-index-correct zero object hit =
+    subst (λ obj. object-correct example-before 0 obj)
+        (some-injective example-object object hit) example-old-object-correct
+example-initial-index-correct (suc n) object hit = absurd (grind_qf)
+
+pub example-kept-known : kept-known example-expected example-keep
+example-kept-known id selected = rw selected (example-object, refl)
+
+pub example-retention-sound : retention-sound example-keep example-keep
+example-retention-sound id selected = selected
+
+pub example-plan-sources : plan-sources example-old-index example-plan
+example-plan-sources zero move hit = rw (← some-injective (example-old-location, example-new-location) move hit) refl
+example-plan-sources (suc n) move hit = absurd (grind_qf)
+
+pub example-plan-complete : plan-complete example-keep example-plan [ example-copy ]
+example-plan-complete id selected = rw selected
+    (example-old-location, example-copy, refl, inl refl, (refl, omega, omega))
+
+pub example-index-projection : (id : ℕ) → example-new-index id ≡ apply-index example-old-index example-plan id
+example-index-projection zero = refl
+example-index-projection (suc n) = refl
+
+pub example-successful-reorganization : retained-index-transition example-before example-after example-keep example-plan [ example-copy ]
+example-successful-reorganization = (example-plan-sources, example-plan-complete, λ id selected. example-index-projection id)
+
+pub example-copy-faithful : copy-faithful example-old-store example-new-store example-copy
+example-copy-faithful = (example-new-pack, refl, omega, λ j hj. grind_qf)
+
+pub example-faithful-copies : faithful-copies example-old-store example-new-store [ example-copy ]
+example-faithful-copies copy present = elim present [
+    inl same ↦ rw same example-copy-faithful
+  | inr impossible ↦ absurd impossible
+  ]
+
+pub example-nonempty-move : preserves-retained example-expected example-keep example-after
+example-nonempty-move = moved-retained-preserved example-expected example-keep example-keep
+    example-before example-after example-plan [ example-copy ]
+    example-initial-index-correct example-kept-known example-retention-sound
+    example-successful-reorganization example-faithful-copies
+
+-- The source pack was actually deleted, and reads now use a different pack/offset.
+pub example-old-pack-deleted : example-new-store 10 ≡ none
+example-old-pack-deleted = refl
+pub example-new-first-byte : read-byte example-new-store 20 3 ≡ some 7
+example-new-first-byte = refl
+pub example-new-second-byte : read-byte example-new-store 20 4 ≡ some 7
+example-new-second-byte = refl
+pub example-different-prefix : read-byte example-new-store 20 2 ≡ some 88
+example-different-prefix = refl
+
+-- Full parent theorem also accepts the pure-move example without requiring
+-- any global unchanged-store premise. The untouched branch is impossible here.
+pub example-untouched-frame : untouched-pack-frame example-before example-after example-keep example-plan
+example-untouched-frame id loc selected miss hit =
+    let miss-zero : example-plan 0 ≡ none = rw selected at miss in
+    absurd (grind_qf)
+
+pub example-full-dream : preserves-retained example-expected example-keep example-after
+example-full-dream = dream-theorem example-expected example-keep example-keep example-keep
+    example-before example-after example-plan [ example-copy ]
+    example-initial-index-correct example-kept-known example-retention-sound
+    example-plan-sources example-plan-complete
+    (λ id selected. example-index-projection id) (λ id selected. inl selected)
+    example-faithful-copies example-untouched-frame
