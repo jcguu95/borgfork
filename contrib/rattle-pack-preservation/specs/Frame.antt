@@ -1,0 +1,39 @@
+-- A frame rule: an untouched object's own index entry and pack are unchanged.
+-- No assumption about other packs, other index entries, or the whole state.
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
+from std.Option use none, some
+from std.Path use refl, sym, ◌≡◌, ◌∙◌
+from Rattle.reorganization.specs.Model use Id, State, Object, Index, Plan,
+    object-correct, apply-index, read-byte
+from Rattle.reorganization.specs.Plan use read-indexed-byte
+
+pub frame-index-unmoved : (original : Index) (plan : Plan) (id : Id) →
+    plan id ≡ none → apply-index original plan id ≡ original id
+frame-index-unmoved original plan id miss = rw miss refl
+
+pub framed-object-correct : (before after : State) (id : Id) (object : Object)
+    (old : object-correct before id object) →
+    after.0 id ≡ before.0 id →
+    after.1 old.0.0 ≡ before.1 old.0.0 →
+    object-correct after id object
+framed-object-correct before after id object old index-frame pack-frame =
+    let location : after.0 id ≡ some old.0 = index-frame ∙ old.1 in
+    (old.0, location, old.2,
+     (old.3.0, pack-frame ∙ old.3.1, old.3.2),
+     λ j hj.
+        let in-location : j < old.0.2 = rw (← old.2) at hj in
+        let original : read-byte before.1 old.0.0 (old.0.1 + j) ≡ some (object.1 j) =
+            sym (read-indexed-byte before.0 before.1 id old.0 j old.1 in-location) ∙ (old.4 j hj).1 in
+        let preserved : read-byte after.1 old.0.0 (old.0.1 + j) ≡
+            read-byte before.1 old.0.0 (old.0.1 + j) = rw pack-frame refl in
+        ((old.4 j hj).0,
+         read-indexed-byte after.0 after.1 id old.0 j location in-location ∙ preserved ∙ original))
+
+-- Connect a missing move to the unchanged-index branch of the pure update.
+pub unplanned-object-correct : (before after : State) (id : Id) (object : Object)
+    (plan : Plan) (old : object-correct before id object) →
+    plan id ≡ none → after.0 id ≡ apply-index before.0 plan id →
+    after.1 old.0.0 ≡ before.1 old.0.0 → object-correct after id object
+unplanned-object-correct before after id object plan old miss index-update pack-frame =
+    framed-object-correct before after id object old
+        (index-update ∙ frame-index-unmoved before.0 plan id miss) pack-frame

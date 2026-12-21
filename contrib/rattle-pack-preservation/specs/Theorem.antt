@@ -1,0 +1,123 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
+from std.List use List
+from std.Logic use inl, inr, ◌⊎◌
+from std.Option use some, none
+from std.Path use refl, sym, ◌≡◌, ◌∙◌
+from Rattle.reorganization.specs.Model use Id, Byte, State, Object, Expected, Keep,
+    Index, Store, Location, Copy, Plan, index-correct, kept-known, retention-sound,
+    object-correct, preserves-retained, source-contains, destination-for,
+    plan-sources, plan-complete, apply-index, read-byte, read-object-byte
+from Rattle.reorganization.specs.Plan use apply-index-moved, index-location-unique,
+    read-indexed-byte, destination-size
+from Rattle.reorganization.specs.Storage use copy-faithful, faithful-copies,
+    destination-valid, transfer-byte
+from Rattle.reorganization.specs.Frame use unplanned-object-correct
+
+-- A concrete abstract metadata transition, not a definition of preservation.
+-- Final-store copying is a separate premise. Real Borg refinement is not proved.
+abbrev pub retained-index-transition : State → State → Keep → Plan → List Copy → Type 0
+retained-index-transition before after keep plan copies =
+    plan-sources before.0 plan × plan-complete keep plan copies ×
+    ((id : Id) → keep id → after.0 id ≡ apply-index before.0 plan id)
+
+pub moved-object-correct : (before after : State) (id : Id) (object : Object)
+    (loc : Location) (copy : Copy) →
+    object-correct before id object → before.0 id ≡ some loc →
+    after.0 id ≡ some (destination-for copy loc) →
+    source-contains copy loc → copy-faithful before.1 after.1 copy →
+    object-correct after id object
+moved-object-correct before after id object loc copy old source destination contains faithful =
+    let same : old.0 ≡ loc = index-location-unique before.0 id old.0 loc old.1 source in
+    let size : loc.2 ≡ object.0 = rw same at old.2 in
+    (destination-for copy loc, destination,
+     destination-size copy loc ∙ size,
+     destination-valid before.1 after.1 copy loc faithful contains,
+     λ j hj.
+        let in-source : j < loc.2 = rw (← size) at hj in
+        let in-destination : j < (destination-for copy loc).2 = rw (← destination-size copy loc) at in-source in
+        let original : read-byte before.1 loc.0 (loc.1 + j) ≡ some (object.1 j) =
+            sym (read-indexed-byte before.0 before.1 id loc j source in-source) ∙ (old.4 j hj).1 in
+        ((old.4 j hj).0,
+         read-indexed-byte after.0 after.1 id (destination-for copy loc) j destination in-destination ∙
+         transfer-byte before.1 after.1 copy loc faithful contains j in-source (object.1 j) original))
+
+pub moved-retained-preserved : (expected : Expected) (needed keep : Keep)
+    (before after : State) (plan : Plan) (copies : List Copy) →
+    index-correct expected before → kept-known expected keep → retention-sound needed keep →
+    retained-index-transition before after keep plan copies →
+    faithful-copies before.1 after.1 copies → preserves-retained expected keep after
+moved-retained-preserved expected needed keep before after plan copies correct known sound success faithful id selected =
+    let object = known id selected in
+    let move = success.1 id selected in
+    let source : before.0 id ≡ some move.0 =
+        success.0 id (move.0, destination-for move.1 move.0) move.2 in
+    let destination : after.0 id ≡ some (destination-for move.1 move.0) =
+        success.2 id selected ∙ apply-index-moved before.0 plan id (move.0, destination-for move.1 move.0) move.2 in
+    (object.0, object.1,
+     moved-object-correct before after id object.0 move.0 move.1
+        (correct id object.0 object.1) source destination move.4 (faithful move.1 move.3))
+
+pub needed-objects-preserved : (expected : Expected) (needed keep : Keep)
+    (before after : State) (plan : Plan) (copies : List Copy) →
+    index-correct expected before → kept-known expected keep → retention-sound needed keep →
+    retained-index-transition before after keep plan copies →
+    faithful-copies before.1 after.1 copies → preserves-retained expected needed after
+needed-objects-preserved expected needed keep before after plan copies correct known sound success faithful id required =
+    moved-retained-preserved expected needed keep before after plan copies correct known sound success faithful id (sound id required)
+
+-- Metadata and unchanged-pack premises only concern retained IDs and their own packs.
+-- Dropped index entries are unconstrained; actual Borg execution is not defined here.
+abbrev pub retained-index-update : State → State → Keep → Plan → Type 0
+retained-index-update before after keep plan =
+    (id : Id) → keep id → after.0 id ≡ apply-index before.0 plan id
+
+abbrev pub untouched-pack-frame : State → State → Keep → Plan → Type 0
+untouched-pack-frame before after keep plan = (id : Id) (loc : Location) →
+    keep id → plan id ≡ none → before.0 id ≡ some loc →
+    after.1 loc.0 ≡ before.1 loc.0
+
+-- General composition: affected objects are covered by copies; untouched objects
+-- use a local frame. It does not require re-copying every repository object.
+pub retained-reorganization-preserved : (expected : Expected) (keep moved : Keep)
+    (before after : State) (plan : Plan) (copies : List Copy) →
+    index-correct expected before → kept-known expected keep →
+    plan-sources before.0 plan → plan-complete moved plan copies →
+    retained-index-update before after keep plan →
+    ((id : Id) → keep id → (moved id) ⊎ (plan id ≡ none)) →
+    faithful-copies before.1 after.1 copies →
+    untouched-pack-frame before after keep plan → preserves-retained expected keep after
+retained-reorganization-preserved expected keep moved before after plan copies
+    correct known sources complete update classify faithful frame id selected =
+    let object = known id selected in
+    let old = correct id object.0 object.1 in
+    elim (classify id selected) [
+      inl affected ↦
+        let move = complete id affected in
+        let source : before.0 id ≡ some move.0 =
+            sources id (move.0, destination-for move.1 move.0) move.2 in
+        let destination : after.0 id ≡ some (destination-for move.1 move.0) =
+            update id selected ∙ apply-index-moved before.0 plan id
+                (move.0, destination-for move.1 move.0) move.2 in
+        (object.0, object.1,
+         moved-object-correct before after id object.0 move.0 move.1 old source
+            destination move.4 (faithful move.1 move.3))
+    | inr untouched ↦
+        (object.0, object.1,
+         unplanned-object-correct before after id object.0 plan old untouched
+            (update id selected) (frame id old.0 selected untouched old.1))
+    ]
+
+-- Conditional target for needed objects. Semantic refinement of actual Borg
+-- execution, plan coverage, final copy fidelity and frames remain premises.
+pub dream-theorem : (expected : Expected) (needed keep moved : Keep)
+    (before after : State) (plan : Plan) (copies : List Copy) →
+    index-correct expected before → kept-known expected keep → retention-sound needed keep →
+    plan-sources before.0 plan → plan-complete moved plan copies →
+    retained-index-update before after keep plan →
+    ((id : Id) → keep id → (moved id) ⊎ (plan id ≡ none)) →
+    faithful-copies before.1 after.1 copies →
+    untouched-pack-frame before after keep plan → preserves-retained expected needed after
+dream-theorem expected needed keep moved before after plan copies correct known sound
+    sources complete update classify faithful frame id required =
+    retained-reorganization-preserved expected keep moved before after plan copies
+        correct known sources complete update classify faithful frame id (sound id required)

@@ -1,0 +1,50 @@
+-- Abstract final-store copying obligation, not an assumption about object reads.
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from std.List use List
+from std.Option use some
+from std.Path use refl, ◌≡◌, ◌∙◌
+from Rattle.reorganization.specs.Model use Byte, Pack, Store, Location, Copy,
+    member, read-byte, source-contains, destination-for, location-valid
+from Rattle.reorganization.specs.Plan use source-j-in-copy, source-byte-offset,
+    destination-byte-offset
+
+-- The destination pack exists and contains the whole requested copy, even if
+-- it has length zero. Equality of optional byte reads alone would not say this.
+abbrev pub copy-faithful : Store → Store → Copy → Type 0
+copy-faithful before after copy =
+    (pack : Pack) × (after copy.2 ≡ some pack) × (copy.3 + copy.4 ≤ pack.0) ×
+    ((j : ℕ) → j < copy.4 →
+        read-byte after copy.2 (copy.3 + j) ≡ read-byte before copy.0 (copy.1 + j))
+
+abbrev pub faithful-copies : Store → Store → List Copy → Type 0
+faithful-copies before after copies = (copy : Copy) → member copy copies → copy-faithful before after copy
+
+-- This establishes destination existence/bounds for a contained object,
+-- including an object of size zero. It has no content-preservation premise.
+pub destination-valid : (before after : Store) (copy : Copy) (loc : Location) →
+    copy-faithful before after copy → source-contains copy loc →
+    location-valid after (destination-for copy loc)
+destination-valid before after copy loc faithful contains =
+    (faithful.0, faithful.1, omega (faithful.2, contains.1, contains.2))
+
+-- Whole-copy faithfulness plus structural containment and arithmetic yields
+-- faithfulness of one object byte. No index update or desired read is assumed.
+pub transfer-byte-equality : (before after : Store) (copy : Copy) (loc : Location) →
+    copy-faithful before after copy → source-contains copy loc →
+    (j : ℕ) → j < loc.2 →
+    read-byte after (destination-for copy loc).0 ((destination-for copy loc).1 + j) ≡
+    read-byte before loc.0 (loc.1 + j)
+transfer-byte-equality before after copy loc faithful contains j hj =
+    rw (contains.0, source-byte-offset copy loc contains j,
+        ← destination-byte-offset copy loc j) at
+        (faithful.3 ((loc.1 - copy.1) + j) (source-j-in-copy copy loc contains j hj))
+
+-- The source premise is explicitly Some byte, so None=None cannot establish
+-- successful preservation. Initial index correctness supplies this premise.
+pub transfer-byte : (before after : Store) (copy : Copy) (loc : Location) →
+    copy-faithful before after copy → source-contains copy loc →
+    (j : ℕ) → j < loc.2 → (byte : Byte) →
+    read-byte before loc.0 (loc.1 + j) ≡ some byte →
+    read-byte after (destination-for copy loc).0 ((destination-for copy loc).1 + j) ≡ some byte
+transfer-byte before after copy loc faithful contains j hj byte original =
+    transfer-byte-equality before after copy loc faithful contains j hj ∙ original
